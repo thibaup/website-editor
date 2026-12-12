@@ -12,6 +12,7 @@ import config
 import updater
 import website
 from app import WebsiteEditorApp
+from build_release import manifest_data
 
 
 class UpdateTests(unittest.TestCase):
@@ -30,10 +31,28 @@ class UpdateTests(unittest.TestCase):
     def test_release_and_website_have_independent_destinations(self):
         self.assertEqual(config.REPO_URL, "https://github.com/thibaup/sparta-bornem")
         self.assertEqual(updater.MANIFEST,
-                         "https://github.com/thibaup/thiberta-studio/releases/latest/download/update.json")
+                         "https://github.com/thibaup/website-editor/releases/latest/download/update.json")
         with patch("updater.urlopen", return_value=BytesIO(self.response)) as request:
             self.assertEqual(updater.latest_release(self.current), self.release)
             self.assertEqual(request.call_args.args[0].full_url, updater.MANIFEST)
+
+    def test_existing_release_is_readable_after_rename(self):
+        info = asdict(self.release)
+        info["exe_url"] = updater.legacy_asset_url(self.release.version)
+        with patch("updater.urlopen", return_value=BytesIO(json.dumps(info).encode())):
+            self.assertEqual(updater.latest_release(self.current), self.release)
+
+    def test_future_release_supports_installed_and_new_clients(self):
+        info = manifest_data(self.release)
+        self.assertEqual(info["exe_url"],
+                         "https://github.com/thibaup/thiberta-studio/releases/download/v2.0.10/ThibertaWebsiteEditor.exe")
+        self.assertEqual(info["download_url"],
+                         "https://github.com/thibaup/website-editor/releases/download/v2.0.10/ThibertaWebsiteEditor.exe")
+        with patch("updater.urlopen", return_value=BytesIO(json.dumps(info).encode())):
+            self.assertEqual(updater.latest_release(self.current), self.release)
+        info["download_url"] = "https://example.org/other.exe"
+        with patch("updater.urlopen", return_value=BytesIO(json.dumps(info).encode())), self.assertRaises(ValueError):
+            updater.latest_release(self.current)
 
     def test_no_downgrades_or_repeat_downloads(self):
         for version in (self.release.version, "2.1.0.0"):

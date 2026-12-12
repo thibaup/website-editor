@@ -8,7 +8,8 @@ import re
 import tempfile
 from urllib.request import Request, urlopen
 
-REPOSITORY = "https://github.com/thibaup/thiberta-studio"
+REPOSITORY = "https://github.com/thibaup/website-editor"
+PRE_RENAME_REPOSITORY = "https://github.com/thibaup/thiberta-studio"
 ASSET = "ThibertaWebsiteEditor.exe"
 MANIFEST = f"{REPOSITORY}/releases/latest/download/update.json"
 MAX_SIZE = 200 * 1024 * 1024
@@ -27,6 +28,11 @@ def tag(version):
 
 def asset_url(version):
     return f"{REPOSITORY}/releases/download/{tag(version)}/{ASSET}"
+
+
+def legacy_asset_url(version):
+    # Version 2.0.1 requires this exact URL, which GitHub redirects after the rename.
+    return asset_url(version).replace(REPOSITORY, PRE_RENAME_REPOSITORY, 1)
 
 
 @dataclass(frozen=True)
@@ -54,8 +60,11 @@ def latest_release(current):
     info = json.loads(raw)
     if not isinstance(info, dict):
         raise ValueError("Ongeldig updatebestand.")
-    release = Release(**{k: info.get(k) for k in ("version", "exe_url", "size", "sha256")},
-                      notes=info.get("notes", ""))
+    version = info.get("version")
+    url = info.get("download_url", info.get("exe_url"))
+    if url == legacy_asset_url(version):
+        url = asset_url(version)
+    release = Release(version, url, info.get("size"), info.get("sha256"), info.get("notes", ""))
     return release if version_key(release.version) > version_key(current) else None
 
 

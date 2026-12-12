@@ -9,7 +9,13 @@ import sys
 import tempfile
 
 import config
-from updater import ASSET, Release, asset_url, tag
+from updater import ASSET, Release, asset_url, legacy_asset_url, tag
+
+
+def manifest_data(release):
+    # Keep exe_url readable by installed 2.0.1 clients. New builds use download_url.
+    return {**asdict(release), "download_url": release.exe_url,
+            "exe_url": legacy_asset_url(release.version)}
 
 
 def main():
@@ -35,7 +41,7 @@ def main():
     with program.open("rb") as stream:
         checksum = hashlib.file_digest(stream, "sha256").hexdigest()
     release = Release(version, asset_url(version), program.stat().st_size, checksum, args.notes.strip())
-    manifest.write_text(json.dumps(asdict(release), indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    manifest.write_text(json.dumps(manifest_data(release), indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"{tag(version)}  {program}  {manifest}")
 
 
